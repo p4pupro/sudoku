@@ -2,6 +2,8 @@ const KEY_PROGRESS = 'sudoku_progress';
 const KEY_LANG = 'sudoku_lang';
 const KEY_SOUND = 'sudoku_sound';
 
+let memProgress = {};
+
 function safeParse(json, fallback) {
   try {
     return JSON.parse(json);
@@ -11,14 +13,20 @@ function safeParse(json, fallback) {
 }
 
 export function getProgress() {
-  const raw = localStorage.getItem(KEY_PROGRESS);
-  return safeParse(raw || '{}', {});
+  let disk = {};
+  try {
+    const raw = localStorage.getItem(KEY_PROGRESS);
+    disk = safeParse(raw || '{}', {});
+  } catch {
+    /* localStorage unavailable */
+  }
+  return Object.assign({}, disk, memProgress);
 }
 
 export function saveLevelProgress(levelId, data) {
   const p = getProgress();
   const prev = p[levelId] || {};
-  p[levelId] = {
+  const entry = {
     completed: true,
     stars: Math.max(prev.stars || 0, data.stars || 0),
     bestTime:
@@ -28,7 +36,13 @@ export function saveLevelProgress(levelId, data) {
           : Math.min(prev.bestTime, data.time)
         : prev.bestTime,
   };
-  localStorage.setItem(KEY_PROGRESS, JSON.stringify(p));
+  memProgress[levelId] = entry;
+  try {
+    p[levelId] = entry;
+    localStorage.setItem(KEY_PROGRESS, JSON.stringify(p));
+  } catch {
+    /* localStorage may be unavailable; in-memory fallback keeps the session working */
+  }
 }
 
 export function getLevelRecord(levelId) {
@@ -55,23 +69,44 @@ export function isWorldUnlocked(worldIndex) {
 }
 
 export function getLang() {
-  return localStorage.getItem(KEY_LANG) || 'en';
+  try {
+    return localStorage.getItem(KEY_LANG) || 'en';
+  } catch {
+    return 'en';
+  }
 }
 
 export function setLang(lang) {
-  localStorage.setItem(KEY_LANG, lang);
+  try {
+    localStorage.setItem(KEY_LANG, lang);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function getSoundEnabled() {
-  const v = localStorage.getItem(KEY_SOUND);
-  if (v === null) return true;
-  return v === 'true';
+  try {
+    const v = localStorage.getItem(KEY_SOUND);
+    if (v === null) return true;
+    return v === 'true';
+  } catch {
+    return true;
+  }
 }
 
 export function setSoundEnabled(on) {
-  localStorage.setItem(KEY_SOUND, String(on));
+  try {
+    localStorage.setItem(KEY_SOUND, String(on));
+  } catch {
+    /* ignore */
+  }
 }
 
 export function resetAllProgress() {
-  localStorage.removeItem(KEY_PROGRESS);
+  memProgress = {};
+  try {
+    localStorage.removeItem(KEY_PROGRESS);
+  } catch {
+    /* ignore */
+  }
 }

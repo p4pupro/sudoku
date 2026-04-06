@@ -1,11 +1,13 @@
 import { candidatesForCell } from './engine.js';
 
-export function showCandidatesTier(hintTier) {
-  return hintTier === 'full' || hintTier === 'partial';
+/** When the user turns board help on, candidates can show on any tier. */
+export function showCandidatesTier(_hintTier) {
+  return true;
 }
 
-export function pulseEasiestTier(hintTier) {
-  return hintTier === 'full';
+/** Pulse the easiest cell while help is on (any tier). */
+export function pulseEasiestTier(_hintTier) {
+  return true;
 }
 
 export function highlightPeersTier(hintTier) {

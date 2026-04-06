@@ -235,7 +235,9 @@ export function isSolvedUser(grid, solution) {
   const size = grid.length;
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      if (grid[r][c] !== solution[r][c]) return false;
+      const a = Number(grid[r][c]);
+      const b = Number(solution[r][c]);
+      if (a !== b || a === 0) return false;
     }
   }
   return true;

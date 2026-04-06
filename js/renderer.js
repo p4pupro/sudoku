@@ -69,7 +69,7 @@ export function setBoardCellSize(container, px) {
   container.style.setProperty('--cell', `${px}px`);
 }
 
-export function buildNumpad(container, size, onPick) {
+export function buildNumpad(container, size) {
   container.innerHTML = '';
   for (let n = 1; n <= size; n++) {
     const b = document.createElement('button');
@@ -77,7 +77,6 @@ export function buildNumpad(container, size, onPick) {
     b.className = `numpad-btn ${NUM_CLASSES[n]}`;
     b.textContent = String(n);
     b.dataset.n = String(n);
-    b.addEventListener('click', () => onPick(n));
     container.appendChild(b);
   }
 }

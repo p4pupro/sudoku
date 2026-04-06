@@ -31,6 +31,7 @@ After the first online visit, the app caches assets for offline play.
 - `js/engine.js` — generate/solve/validate puzzles (4/6/9)
 - `js/levels.js` — 11 tiers, 3 worlds
 - `js/renderer.js` — board & numpad DOM
+- `js/dragNumber.js` — drag numbers from the numpad into cells (pointer / touch)
 - `js/hints.js` — teaching tiers (candidates, pulse)
 - `js/i18n.js` — EN/ES strings
 - `js/storage.js` — `localStorage` progress & settings

@@ -7,6 +7,7 @@ import {
 } from './engine.js';
 import { LEVELS, WORLDS, getLevel, starsFromHintsUsed } from './levels.js';
 import {
+  saveLevelProgress,
   getLevelRecord,
   isLevelUnlocked,
   isWorldUnlocked,
@@ -39,11 +40,14 @@ import {
   setBoardCellSize,
   computeCellPx,
 } from './renderer.js';
+import { attachNumberDrag } from './dragNumber.js';
 
 /** @type {HTMLElement | null} */
 let boardEl;
 let numpadEl;
 let gameState = null;
+/** @type {(() => void) | null} */
+let detachNumberDrag = null;
 
 function $(id) {
   const el = document.getElementById(id);
@@ -68,12 +72,15 @@ function emptyPencil(size) {
   );
 }
 
-function startLevel(levelId) {
+function startLevel(levelId, { skipUnlockCheck = false } = {}) {
   const level = getLevel(levelId);
-  if (!isLevelUnlocked(levelId)) return;
+  if (!skipUnlockCheck && !isLevelUnlocked(levelId)) return false;
 
-  const solution = generateFullSolution(level.size, level.boxRows, level.boxCols);
-  if (!solution) return;
+  let solution = null;
+  for (let i = 0; i < 3 && !solution; i++) {
+    solution = generateFullSolution(level.size, level.boxRows, level.boxCols);
+  }
+  if (!solution) return false;
 
   const attempts = level.size === 9 && level.emptyMax > 40 ? 250 : 120;
   const { puzzle, solution: sol } = makePuzzle(
@@ -96,16 +103,20 @@ function startLevel(levelId) {
     givenMask,
     solution: sol,
     selected: null,
-    undoStack: [],
-    hintsUsed: 0,
-    hintsLeft: level.hintsPerPuzzle,
+    boardHelpOn: false,
     pencil: emptyPencil(level.size),
     pencilMode: false,
+    winShown: false,
   };
 
   boardEl = $('sudoku-board');
   numpadEl = $('numpad');
-  if (!boardEl || !numpadEl) return;
+  if (!boardEl || !numpadEl) return false;
+
+  if (detachNumberDrag) {
+    detachNumberDrag();
+    detachNumberDrag = null;
+  }
 
   const onCell = (r, c) => {
     if (gameState.givenMask[r][c]) {
@@ -121,22 +132,30 @@ function startLevel(levelId) {
   };
 
   buildBoard(boardEl, level.size, level.boxRows, level.boxCols, onCell);
-  buildNumpad(numpadEl, level.size, (n) => placeNumber(n));
+  buildNumpad(numpadEl, level.size);
+  detachNumberDrag = attachNumberDrag(numpadEl, {
+    onDragStart: () => sounds.tap(),
+    onDrop: (r, c, n) => applyNumberAt(r, c, n),
+  });
   resizeBoard();
+  syncHintButton();
   refreshBoard();
 
   const label = $('game-level-label');
   if (label) label.textContent = `${t('level')} ${levelId}`;
 
-  updateHintUI();
   syncSoundIcon(isSoundOn());
   const tut = $('tutorial-hint');
   if (tut) {
-    tut.hidden = level.hintTier !== 'full';
+    tut.hidden = false;
     applyI18nToDom(tut.parentElement || document);
   }
 
+  const pencilBtn = $('btn-pencil');
+  if (pencilBtn) pencilBtn.classList.toggle('btn--active', false);
+
   showScreen('screen-game');
+  return true;
 }
 
 function resizeBoard() {
@@ -145,34 +164,42 @@ function resizeBoard() {
   setBoardCellSize(boardEl, px);
 }
 
-function updateHintUI() {
-  const wrap = $('hint-count-wrap');
-  const cnt = $('hint-count');
+function syncHintButton() {
   const btn = $('btn-hint');
-  if (!gameState) return;
-  const unlimited = gameState.level.hintsPerPuzzle > 50;
-  if (wrap) wrap.hidden = unlimited;
-  if (cnt && !unlimited) cnt.textContent = String(Math.max(0, gameState.hintsLeft));
-  if (btn) {
-    btn.disabled = !unlimited && gameState.hintsLeft <= 0;
+  if (btn && gameState) {
+    btn.classList.toggle('btn--active', gameState.boardHelpOn);
   }
+}
+
+function toggleBoardHelp() {
+  if (!gameState) return;
+  gameState.boardHelpOn = !gameState.boardHelpOn;
+  if (gameState.boardHelpOn) sounds.hint();
+  else sounds.tap();
+  syncHintButton();
+  refreshBoard();
+}
+
+function checkWinIfSolved() {
+  if (!gameState || gameState.winShown || !boardEl) return;
+  const { grid, solution } = gameState;
+  if (!isSolvedUser(grid, solution)) return;
+  onWin();
 }
 
 function refreshBoard() {
   if (!gameState || !boardEl) return;
   const { grid, givenMask, level, selected, pencil } = gameState;
   const conflicts = getConflicts(grid, level.size, level.boxRows, level.boxCols);
-  const showCand =
-    showCandidatesTier(level.hintTier) && !gameState.pencilMode;
-  const candMap =
-    showCand && selected
-      ? allCandidatesMap(grid, givenMask, level.size, level.boxRows, level.boxCols)
-      : showCand
-        ? allCandidatesMap(grid, givenMask, level.size, level.boxRows, level.boxCols)
-        : null;
+  const help =
+    gameState.boardHelpOn && !gameState.pencilMode;
+  const showCand = help && showCandidatesTier(level.hintTier);
+  const candMap = showCand
+    ? allCandidatesMap(grid, givenMask, level.size, level.boxRows, level.boxCols)
+    : null;
 
   let pulse = null;
-  if (pulseEasiestTier(level.hintTier) && !gameState.pencilMode) {
+  if (help && pulseEasiestTier(level.hintTier)) {
     const ez = findEasiestEmptyCell(
       grid,
       givenMask,
@@ -209,31 +236,16 @@ function refreshBoard() {
   } else {
     highlightPeers(boardEl, level.size, level.boxRows, level.boxCols, 0, 0, false);
   }
+
+  checkWinIfSolved();
 }
 
-function pushUndo() {
-  if (!gameState) return;
-  gameState.undoStack.push({
-    grid: gameState.grid.map((row) => row.slice()),
-    pencil: gameState.pencil.map((row) =>
-      row.map((s) => new Set(s))
-    ),
-  });
-  if (gameState.undoStack.length > 40) gameState.undoStack.shift();
-}
-
-function placeNumber(n) {
+function applyNumberAt(r, c, n) {
   if (!gameState || !boardEl) return;
-  const { grid, givenMask, solution, level, selected } = gameState;
-  if (!selected) {
-    sounds.tap();
-    return;
-  }
-  const { r, c } = selected;
+  const { grid, givenMask, solution, level } = gameState;
   if (givenMask[r][c]) return;
 
   if (gameState.pencilMode) {
-    pushUndo();
     sounds.tap();
     if (grid[r][c] !== 0) return;
     const set = gameState.pencil[r][c];
@@ -243,7 +255,12 @@ function placeNumber(n) {
     return;
   }
 
-  if (grid[r][c] === solution[r][c] && grid[r][c] === n) return;
+  if (grid[r][c] === solution[r][c] && grid[r][c] === n) {
+    gameState.selected = { r, c };
+    highlightPeers(boardEl, level.size, level.boxRows, level.boxCols, r, c, true);
+    refreshBoard();
+    return;
+  }
 
   if (n !== solution[r][c]) {
     sounds.error();
@@ -251,122 +268,81 @@ function placeNumber(n) {
     return;
   }
 
-  pushUndo();
   sounds.place();
   grid[r][c] = n;
   gameState.pencil[r][c].clear();
+  gameState.selected = { r, c };
+  highlightPeers(boardEl, level.size, level.boxRows, level.boxCols, r, c, true);
   popCell(boardEl, r, c);
   refreshBoard();
+}
 
-  if (
-    isSolvedUser(grid, solution) &&
-    getConflicts(grid, level.size, level.boxRows, level.boxCols).size === 0
-  ) {
-    onWin();
+let winTimer = null;
+
+function cancelWinTimer() {
+  if (winTimer) {
+    clearTimeout(winTimer);
+    winTimer = null;
   }
+  const overlay = $('win-overlay');
+  if (overlay) overlay.hidden = true;
 }
 
 function onWin() {
-  if (!gameState) return;
-  sounds.complete();
+  if (!gameState || gameState.winShown) return;
+  gameState.winShown = true;
+
+  const levelId = gameState.levelId;
   const level = gameState.level;
-  const stars = starsFromHintsUsed(
-    gameState.hintsUsed,
-    level.hintsPerPuzzle,
-    level.hintTier
-  );
-  saveLevelProgress(gameState.levelId, { stars, time: null });
+  const stars = starsFromHintsUsed(0, level.hintsPerPuzzle, level.hintTier);
+
+  saveLevelProgress(levelId, { stars, time: null });
+
+  try { sounds.complete(); } catch (_) { /* ignore */ }
+  setTimeout(() => { try { sounds.star(); } catch (_) { /* ignore */ } }, 400);
 
   const overlay = $('win-overlay');
-  const starsEl = $('win-stars');
-  const btnNext = $('btn-next-level');
-  if (starsEl) {
-    starsEl.querySelectorAll('.win-star').forEach((el, i) => {
-      const lit = i < stars;
-      el.classList.toggle('win-star--lit', lit);
-      el.style.transitionDelay = lit ? `${i * 0.12}s` : '0s';
-    });
-  }
-  if (btnNext) {
-    btnNext.hidden = gameState.levelId >= LEVELS.length;
-  }
   if (overlay) {
+    const textEl = $('win-text');
+    if (textEl) {
+      textEl.style.animation = 'none';
+      void textEl.offsetWidth;
+      textEl.style.animation = '';
+    }
     overlay.hidden = false;
     applyI18nToDom(overlay);
     const canvas = $('confetti-canvas');
     if (canvas) {
       canvas.width = overlay.clientWidth;
       canvas.height = overlay.clientHeight;
-      runConfetti(canvas);
-    }
-    setTimeout(() => sounds.star(), 400);
-  }
-}
-
-function closeWin() {
-  const overlay = $('win-overlay');
-  if (overlay) overlay.hidden = true;
-}
-
-function eraseCell() {
-  if (!gameState || !boardEl) return;
-  const { grid, givenMask, selected } = gameState;
-  if (!selected) return;
-  const { r, c } = selected;
-  if (givenMask[r][c]) return;
-  pushUndo();
-  sounds.tap();
-  grid[r][c] = 0;
-  gameState.pencil[r][c].clear();
-  refreshBoard();
-}
-
-function doHint() {
-  if (!gameState || !boardEl) return;
-  const { grid, givenMask, solution, level } = gameState;
-  if (level.hintsPerPuzzle <= 50 && gameState.hintsLeft <= 0) return;
-
-  const empties = [];
-  for (let r = 0; r < level.size; r++) {
-    for (let c = 0; c < level.size; c++) {
-      if (!givenMask[r][c] && grid[r][c] === 0) empties.push([r, c]);
+      try { runConfetti(canvas); } catch (_) { /* ignore */ }
     }
   }
-  if (!empties.length) return;
 
-  if (level.hintsPerPuzzle <= 50) {
-    gameState.hintsLeft--;
-    gameState.hintsUsed++;
-  } else {
-    gameState.hintsUsed++;
-  }
-
-  sounds.hint();
-  const pick = empties[Math.floor(Math.random() * empties.length)];
-  const [r, c] = pick;
-  pushUndo();
-  grid[r][c] = solution[r][c];
-  gameState.pencil[r][c].clear();
-  gameState.selected = { r, c };
-  popCell(boardEl, r, c);
-  updateHintUI();
-  refreshBoard();
-
-  if (
-    isSolvedUser(grid, solution) &&
-    getConflicts(grid, level.size, level.boxRows, level.boxCols).size === 0
-  ) {
-    onWin();
-  }
-}
-
-function doUndo() {
-  if (!gameState || !gameState.undoStack.length) return;
-  sounds.tap();
-  const prev = gameState.undoStack.pop();
-  gameState.grid = prev.grid;
-  gameState.pencil = prev.pencil;
-  refreshBoard();
+  if (winTimer) clearTimeout(winTimer);
+  winTimer = setTimeout(() => {
+    winTimer = null;
+    if (overlay) overlay.hidden = true;
+    try {
+      const nextId = levelId + 1;
+      const hasNext = LEVELS.some((l) => l.id === nextId);
+      if (hasNext) {
+        if (!startLevel(nextId, { skipUnlockCheck: true })) {
+          if (!startLevel(nextId, { skipUnlockCheck: true })) {
+            refreshWorldTabs();
+            showScreen('screen-levels');
+            renderLevelCards(currentWorldTab());
+          }
+        }
+      } else {
+        startLevel(levelId, { skipUnlockCheck: true });
+      }
+    } catch (_) {
+      refreshWorldTabs();
+      showScreen('screen-levels');
+      renderLevelCards(currentWorldTab());
+    }
+  }, 3200);
 }
 
 function refreshWorldTabs() {
@@ -437,6 +413,11 @@ function bindUI() {
   $('btn-back-levels')?.addEventListener('click', () => showScreen('screen-home'));
   $('btn-back-settings')?.addEventListener('click', () => showScreen('screen-home'));
   $('btn-back-game')?.addEventListener('click', () => {
+    cancelWinTimer();
+    if (detachNumberDrag) {
+      detachNumberDrag();
+      detachNumberDrag = null;
+    }
     gameState = null;
     showScreen('screen-levels');
     refreshWorldTabs();
@@ -444,6 +425,11 @@ function bindUI() {
   });
 
   $('btn-home-header')?.addEventListener('click', () => {
+    cancelWinTimer();
+    if (detachNumberDrag) {
+      detachNumberDrag();
+      detachNumberDrag = null;
+    }
     gameState = null;
     showScreen('screen-home');
   });
@@ -464,9 +450,7 @@ function bindUI() {
     });
   });
 
-  $('btn-erase')?.addEventListener('click', () => eraseCell());
-  $('btn-hint')?.addEventListener('click', () => doHint());
-  $('btn-undo')?.addEventListener('click', () => doUndo());
+  $('btn-hint')?.addEventListener('click', () => toggleBoardHelp());
   $('btn-pencil')?.addEventListener('click', () => {
     if (!gameState) return;
     gameState.pencilMode = !gameState.pencilMode;
@@ -480,19 +464,6 @@ function bindUI() {
     const on = toggleSound();
     syncSoundIcon(on);
     setSoundEnabled(on);
-  });
-
-  $('btn-next-level')?.addEventListener('click', () => {
-    closeWin();
-    refreshWorldTabs();
-    if (gameState && gameState.levelId < LEVELS.length) {
-      startLevel(gameState.levelId + 1);
-    }
-  });
-
-  $('btn-replay')?.addEventListener('click', () => {
-    closeWin();
-    if (gameState) startLevel(gameState.levelId);
   });
 
   $('setting-sound')?.addEventListener('change', (e) => {
@@ -519,7 +490,6 @@ function bindUI() {
       if (gameState) {
         const label = $('game-level-label');
         if (label) label.textContent = `${t('level')} ${gameState.levelId}`;
-        updateHintUI();
       }
     }
   });
@@ -536,8 +506,8 @@ function currentWorldTab() {
 function syncSoundIcon(on) {
   const btn = $('btn-sound');
   if (!btn) return;
-  btn.querySelector('.icon-sound-on')?.toggleAttribute('hidden', !on);
-  btn.querySelector('.icon-sound-off')?.toggleAttribute('hidden', on);
+  btn.querySelector('.icon-sound-on')?.classList.toggle('sound-icon--hidden', !on);
+  btn.querySelector('.icon-sound-off')?.classList.toggle('sound-icon--hidden', on);
 }
 
 function init() {

@@ -1,5 +1,5 @@
 /* Kids Sudoku — offline cache */
-const CACHE_NAME = 'kids-sudoku-v1';
+const CACHE_NAME = 'kids-sudoku-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   './js/audio.js',
   './js/confetti.js',
   './js/renderer.js',
+  './js/dragNumber.js',
   './icons/icon.svg',
 ];
 
