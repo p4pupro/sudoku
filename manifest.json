@@ -1,0 +1,20 @@
+{
+  "name": "Kids Sudoku",
+  "short_name": "KidsSudoku",
+  "description": "Sudoku for kids — learn from tiny grids to full puzzles, in English and Spanish.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#7C3AED",
+  "background_color": "#FFF9F0",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

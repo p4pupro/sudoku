@@ -1,0 +1,9 @@
+---
+description: Kids Sudoku PWA implementation notes
+globs: "**/*.{html,css,js,json}"
+---
+
+- Static site: no build step; deploy root to GitHub Pages.
+- ES modules under `js/`; keep paths relative (`./`).
+- After changing cached assets, bump `CACHE_NAME` in `sw.js`.
+- Test with a local static server (not `file://`) for modules + service worker.

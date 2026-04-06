@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#7C3AED" />
+  <meta name="description" content="Kids Sudoku — learn with guided levels, offline play, English and Spanish." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <title>Kids Sudoku</title>
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="top-bar" aria-label="Top bar">
+      <button type="button" class="btn-icon btn-icon--ghost" id="btn-home-header" hidden aria-label="Home" title="Home">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      </button>
+      <div class="top-bar__spacer"></div>
+      <div class="lang-toggle" id="lang-toggle" role="group" aria-label="Language">
+        <button type="button" class="lang-toggle__btn lang-toggle__btn--active" data-lang="en" aria-pressed="true" title="English">
+          <svg class="flag-svg" viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="36" fill="#B22234"/><path fill="#fff" d="M0 4h60v4H0V4zm0 8h60v4H0v-4zm0 8h60v4H0v-4zm0 8h60v4H0v-4z"/><rect width="24" height="20" fill="#3C3B6E"/></svg>
+        </button>
+        <button type="button" class="lang-toggle__btn" data-lang="es" aria-pressed="false" title="Español">
+          <svg class="flag-svg" viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="36" fill="#AA151B"/><rect y="9" width="60" height="18" fill="#F1BF00"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- Home -->
+      <section id="screen-home" class="screen screen--active" aria-label="Home">
+        <div class="home-hero">
+          <div class="title-float" aria-hidden="true">
+            <span class="blob blob--1"></span>
+            <span class="blob blob--2"></span>
+          </div>
+          <h1 class="app-title" id="app-title-letters">
+            <span class="app-title__letter" style="--i:0">K</span>
+            <span class="app-title__letter" style="--i:1">i</span>
+            <span class="app-title__letter" style="--i:2">d</span>
+            <span class="app-title__letter" style="--i:3">s</span>
+            <span class="app-title__letter app-title__space"></span>
+            <span class="app-title__letter" style="--i:4">S</span>
+            <span class="app-title__letter" style="--i:5">u</span>
+            <span class="app-title__letter" style="--i:6">d</span>
+            <span class="app-title__letter" style="--i:7">o</span>
+            <span class="app-title__letter" style="--i:8">k</span>
+            <span class="app-title__letter" style="--i:9">u</span>
+          </h1>
+          <p class="app-tagline" data-i18n="tagline">Learn step by step — from tiny squares to big puzzles!</p>
+        </div>
+        <div class="home-actions">
+          <button type="button" class="btn btn--primary btn--xl btn--bounce" id="btn-play" data-i18n="play">Play</button>
+          <button type="button" class="btn btn--secondary" id="btn-settings" data-i18n="settings">Settings</button>
+        </div>
+      </section>
+
+      <!-- Level select -->
+      <section id="screen-levels" class="screen" aria-label="Levels" hidden>
+        <div class="screen-head">
+          <button type="button" class="btn-icon" id="btn-back-levels" aria-label="Back">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <h2 class="screen-title" data-i18n="choose_level">Choose a level</h2>
+        </div>
+        <div class="world-tabs" role="tablist" aria-label="Worlds">
+          <button type="button" class="world-tab world-tab--active" role="tab" aria-selected="true" data-world="0" id="tab-world-0">
+            <span class="world-tab__emoji" aria-hidden="true">🌱</span>
+            <span data-i18n="world_beginner">Beginner</span>
+          </button>
+          <button type="button" class="world-tab" role="tab" aria-selected="false" data-world="1" id="tab-world-1">
+            <span class="world-tab__emoji" aria-hidden="true">🚀</span>
+            <span data-i18n="world_explorer">Explorer</span>
+          </button>
+          <button type="button" class="world-tab" role="tab" aria-selected="false" data-world="2" id="tab-world-2">
+            <span class="world-tab__emoji" aria-hidden="true">⭐</span>
+            <span data-i18n="world_champion">Champion</span>
+          </button>
+        </div>
+        <div class="level-grid-wrap">
+          <div id="level-cards" class="level-grid"></div>
+        </div>
+      </section>
+
+      <!-- Game -->
+      <section id="screen-game" class="screen screen--game" aria-label="Game" hidden>
+        <div class="game-top">
+          <button type="button" class="btn-icon" id="btn-back-game" aria-label="Back">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <div class="game-top__center">
+            <span class="game-level-label" id="game-level-label">Level 1</span>
+            <span class="hint-count" id="hint-count-wrap"><span data-i18n="hints_left">Hints</span>: <strong id="hint-count">3</strong></span>
+          </div>
+          <button type="button" class="btn-icon" id="btn-sound" aria-label="Sound" title="Sound">
+            <svg class="icon-sound-on" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            <svg class="icon-sound-off" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" hidden><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+          </button>
+        </div>
+        <div class="game-board-wrap">
+          <div id="sudoku-board" class="sudoku-board" role="grid" aria-label="Sudoku grid"></div>
+        </div>
+        <div class="numpad-wrap">
+          <div id="numpad" class="numpad" role="group" aria-label="Numbers"></div>
+        </div>
+        <div class="game-tools">
+          <button type="button" class="btn btn--tool" id="btn-erase" data-i18n="erase">Erase</button>
+          <button type="button" class="btn btn--tool btn--hint" id="btn-hint" data-i18n="hint">Hint</button>
+          <button type="button" class="btn btn--tool" id="btn-undo" data-i18n="undo">Undo</button>
+          <button type="button" class="btn btn--tool btn--pencil" id="btn-pencil" data-i18n="pencil" title="Notes">Notes</button>
+        </div>
+        <p class="tutorial-hint" id="tutorial-hint" hidden data-i18n="tutorial_tap">Tap a square, then pick a number!</p>
+      </section>
+
+      <!-- Settings -->
+      <section id="screen-settings" class="screen" aria-label="Settings" hidden>
+        <div class="screen-head">
+          <button type="button" class="btn-icon" id="btn-back-settings" aria-label="Back">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <h2 class="screen-title" data-i18n="settings">Settings</h2>
+        </div>
+        <div class="settings-panel">
+          <label class="settings-row">
+            <span data-i18n="sound_effects">Sound effects</span>
+            <input type="checkbox" id="setting-sound" checked />
+          </label>
+          <button type="button" class="btn btn--secondary" id="btn-reset-progress" data-i18n="reset_progress">Reset progress</button>
+        </div>
+      </section>
+
+      <!-- Win overlay -->
+      <div id="win-overlay" class="overlay overlay--win" hidden role="dialog" aria-modal="true" aria-labelledby="win-title">
+        <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+        <div class="win-card bounce-in">
+          <h2 id="win-title" class="win-title" data-i18n="you_did_it">You did it!</h2>
+          <div class="win-stars" id="win-stars" aria-label="Stars">
+            <span class="win-star" data-star="1">⭐</span>
+            <span class="win-star" data-star="2">⭐</span>
+            <span class="win-star" data-star="3">⭐</span>
+          </div>
+          <p class="win-sub" id="win-sub" data-i18n="great_job">Great job!</p>
+          <div class="win-actions">
+            <button type="button" class="btn btn--primary" id="btn-next-level" data-i18n="next_level">Next level</button>
+            <button type="button" class="btn btn--secondary" id="btn-replay" data-i18n="replay">Replay</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
