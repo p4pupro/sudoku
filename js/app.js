@@ -42,6 +42,36 @@ import {
 } from './renderer.js';
 import { attachNumberDrag } from './dragNumber.js';
 
+let lastClickAt = 0;
+document.addEventListener(
+  'click',
+  (e) => {
+    const target = e.target.closest('button, [role="button"]');
+    if (!target) return;
+    const now = Date.now();
+    if (now - lastClickAt < 350) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      return;
+    }
+    lastClickAt = now;
+  },
+  true
+);
+
+let lastTouchEnd = 0;
+document.addEventListener(
+  'touchend',
+  (e) => {
+    const now = Date.now();
+    if (now - lastTouchEnd <= 350) {
+      e.preventDefault();
+    }
+    lastTouchEnd = now;
+  },
+  { passive: false }
+);
+
 /** @type {HTMLElement | null} */
 let boardEl;
 let numpadEl;

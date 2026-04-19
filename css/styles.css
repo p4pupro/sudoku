@@ -285,6 +285,14 @@ body {
 }
 
 /* ===== Buttons ===== */
+.btn,
+.btn-icon,
+.lang-toggle__btn,
+.world-tab,
+.level-card {
+  touch-action: manipulation;
+}
+
 .btn {
   font-family: var(--font);
   font-weight: 700;
